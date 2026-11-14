@@ -77,7 +77,15 @@ func streamFile(
 			select {
 			case <-ctx.Done():
 				return
-			case line := <-tailer.Lines:
+			case line, ok := <-tailer.Lines:
+				if !ok {
+					if err := tailer.Err(); err != nil {
+						log.Error().Err(err).
+							Str("file", logFile).
+							Msg("tail log file")
+					}
+					return
+				}
 				select {
 				case <-ctx.Done():
 					return
