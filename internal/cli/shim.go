@@ -68,15 +68,16 @@ func killCmd(cmd *exec.Cmd, killTimeout time.Duration) {
 
 	const pollInterval = 100 * time.Millisecond
 
-	timer := time.NewTimer(pollInterval)
-	defer timer.Stop()
+	// poll until all children died or the kill timeout expired
+	ticker := time.NewTicker(pollInterval)
+	defer ticker.Stop()
 
 WAIT_FOR_DEATH:
 	for {
 		select {
 		case <-time.After(killTimeout):
 			break WAIT_FOR_DEATH
-		case <-timer.C:
+		case <-ticker.C:
 			// check if there is still alive child, if no, return
 			allDied := true
 			for child := range children {
