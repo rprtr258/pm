@@ -38,10 +38,6 @@ type procData struct {
 	Cron        *string       `json:"cron"`
 }
 
-func (p procData) ID() string {
-	return p.ProcID.String()
-}
-
 func mapFromRepo(proc procData) core.Proc {
 	return core.Proc{
 		ID:          proc.ProcID,

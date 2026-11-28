@@ -21,45 +21,14 @@ import (
 	"github.com/rprtr258/pm/internal/linuxprocess"
 )
 
-// compareTags and return true if equal
+// compareTags checks set equality: tags are order-insensitive.
 func compareTags(first, second []string) bool {
-	firstSet := set.NewFrom(first...)
-	secondSet := set.NewFrom(second...)
-	if firstSet.Size() != secondSet.Size() {
-		return false
-	}
-
-	equal := true
-	firstSet.Iter()(func(s string) bool {
-		if !secondSet.Contains(s) {
-			equal = false
-			return false
-		}
-		return true
-	})
-	return equal
-}
-
-// compareArgs and return true if equal
-func compareArgs(first, second []string) bool {
-	if len(first) != len(second) {
-		return false
-	}
-
-	for i, v := range first {
-		if v != second[i] {
-			return false
-		}
-	}
-
-	return true
+	return set.NewFrom(first...).IsEqual(set.NewFrom(second...))
 }
 
 // runProc - create and start processes, returns ids of created processes.
 // ids must be handled before handling error, because it tries to run all
 // processes and error contains info about all failed processes, not only first.
-//
-//nolint:funlen // no
 func runProc(
 	dbb db.Handle,
 	dirLogs string,
@@ -106,7 +75,7 @@ func runProc(
 			if proc.Cwd == procData.Cwd &&
 				compareTags(proc.Tags, procData.Tags) &&
 				proc.Command == procData.Command &&
-				compareArgs(proc.Args, procData.Args) &&
+				slices.Equal(proc.Args, procData.Args) &&
 				proc.Watch == procData.Watch {
 				// not updated, do nothing
 				return procID, nil
