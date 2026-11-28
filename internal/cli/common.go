@@ -6,12 +6,14 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/huh"
+	"github.com/rprtr258/fun"
 	"github.com/rs/zerolog/log"
 	"github.com/spf13/cobra"
 
 	"github.com/rprtr258/pm/internal/config"
 	"github.com/rprtr258/pm/internal/core"
 	"github.com/rprtr258/pm/internal/db"
+	"github.com/rprtr258/pm/internal/errors"
 )
 
 var dbb, cfg = func() (db.Handle, core.Config) {
@@ -31,6 +33,42 @@ func printProcs(procs ...core.ProcStat) {
 
 func addFlagConfig(cmd *cobra.Command, config *string) {
 	cmd.Flags().StringVarP(config, "config", "f", "", "config file to use")
+}
+
+// buildFilterFunc composes the shared proc-selection filter used by start,
+// stop, restart and delete: generic name/id/tag selectors, optionally
+// intersected with the names of procs loaded from a --config file.
+func buildFilterFunc(
+	args, names, tags, ids []string,
+	config *string,
+	withAllIfNoFilters bool,
+) (func(core.Proc) bool, error) {
+	opts := []core.FilterOption{
+		core.WithGeneric(args...),
+		core.WithIDs(ids...),
+		core.WithNames(names...),
+		core.WithTags(tags...),
+	}
+	if withAllIfNoFilters {
+		opts = append(opts, core.WithAllIfNoFilters)
+	}
+	genericFilter := core.FilterFunc(opts...)
+	if config == nil {
+		return genericFilter, nil
+	}
+
+	configs, errLoadConfigs := core.LoadConfigs(*config)
+	if errLoadConfigs != nil {
+		return nil, errors.Wrapf(errLoadConfigs, "load configs: %s", *config)
+	}
+
+	procNames := fun.Map[string](func(cfg core.RunConfig) string {
+		return cfg.Name
+	}, configs...)
+
+	return func(proc core.Proc) bool {
+		return fun.Contains(proc.Name, procNames...) && genericFilter(proc)
+	}, nil
 }
 
 func addFlagStrings(
