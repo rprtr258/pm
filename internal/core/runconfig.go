@@ -73,29 +73,19 @@ func (c RunConfig) ToProc(id PMID, dirLogs string) Proc {
 	}
 }
 
+// configScanDTO is a single process entry, parsed from any supported config
+// format. Name is nil when the entry key provides it (yaml/toml/ini/jsonnet).
 type configScanDTO struct {
-	Name      *string           `json:"name"`
-	Cwd       *string           `json:"cwd"`
-	Env       map[string]string `json:"env"`
-	Command   string            `json:"command"`
-	Args      []any             `json:"args"`
-	Tags      []string          `json:"tags"`
-	Watch     *string           `json:"watch"`
-	Startup   bool              `json:"startup"`
-	DependsOn []string          `json:"depends_on" yaml:"depends_on"`
-	Cron      *string           `json:"cron"`
-}
-
-type configNamedKeyDTO struct {
-	Cwd       *string           `json:"cwd"`
-	Env       map[string]string `json:"env"`
-	Command   string            `json:"command"`
-	Args      []any             `json:"args"`
-	Tags      []string          `json:"tags"`
-	Watch     *string           `json:"watch"`
-	Startup   bool              `json:"startup"`
-	DependsOn []string          `json:"depends_on" yaml:"depends_on"`
-	Cron      *string           `json:"cron"`
+	Name      *string           `json:"name" yaml:"name" toml:"name"`
+	Cwd       *string           `json:"cwd" yaml:"cwd" toml:"cwd"`
+	Env       map[string]string `json:"env" yaml:"env" toml:"env"`
+	Command   string            `json:"command" yaml:"command" toml:"command"`
+	Args      []any             `json:"args" yaml:"args" toml:"args"`
+	Tags      []string          `json:"tags" yaml:"tags" toml:"tags"`
+	Watch     *string           `json:"watch" yaml:"watch" toml:"watch"`
+	Startup   bool              `json:"startup" yaml:"startup" toml:"startup"`
+	DependsOn []string          `json:"depends_on" yaml:"depends_on" toml:"depends_on"`
+	Cron      *string           `json:"cron" yaml:"cron" toml:"cron"`
 }
 
 type hclProcess struct {
@@ -194,49 +184,33 @@ func loadConfigs(filename string) ([]configScanDTO, error) {
 }
 
 func loadYAMLConfigs(data []byte) ([]configScanDTO, error) {
-	var configs map[string]configNamedKeyDTO
+	var configs map[string]configScanDTO
 	if err := yaml.Unmarshal(data, &configs); err != nil {
 		return nil, errors.Wrap(err, "parse yaml")
 	}
 
 	arrayConfigs := make([]configScanDTO, 0, len(configs))
-	for name, config := range configs {
-		arrayConfigs = append(arrayConfigs, configScanDTO{
-			Name:      fun.Ptr(name),
-			Cwd:       config.Cwd,
-			Env:       config.Env,
-			Command:   config.Command,
-			Args:      config.Args,
-			Tags:      config.Tags,
-			Watch:     config.Watch,
-			Startup:   config.Startup,
-			DependsOn: config.DependsOn,
-			Cron:      config.Cron,
-		})
+	for name := range configs {
+		config := configs[name]
+		config.Name = fun.Ptr(name)
+		arrayConfigs = append(arrayConfigs, config)
 	}
 	return arrayConfigs, nil
 }
 
 func loadTOMLConfigs(data []byte) ([]configScanDTO, error) {
-	var configs map[string]configNamedKeyDTO
+	var configs map[string]configScanDTO
 	if err := toml.Unmarshal(data, &configs); err != nil {
 		return nil, errors.Wrapf(err, "parse toml")
 	}
 
-	return fun.MapToSlice(configs, func(name string, cfg configNamedKeyDTO) configScanDTO {
-		return configScanDTO{
-			Name:      fun.Ptr(name),
-			Cwd:       cfg.Cwd,
-			Env:       cfg.Env,
-			Command:   cfg.Command,
-			Args:      cfg.Args,
-			Tags:      cfg.Tags,
-			Watch:     cfg.Watch,
-			Startup:   cfg.Startup,
-			DependsOn: cfg.DependsOn,
-			Cron:      cfg.Cron,
-		}
-	}), nil
+	arrayConfigs := make([]configScanDTO, 0, len(configs))
+	for name := range configs {
+		cfg := configs[name]
+		cfg.Name = fun.Ptr(name)
+		arrayConfigs = append(arrayConfigs, cfg)
+	}
+	return arrayConfigs, nil
 }
 
 func loadINIConfigs(data []byte) ([]configScanDTO, error) {
