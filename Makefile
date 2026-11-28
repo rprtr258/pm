@@ -18,6 +18,9 @@ GOLANGCILINTBIN=${BINDIR}/golangci-lint_${GOLANGCILINTVER}
 GOCRITICVER=v0.15.0
 GOCRITICBIN=${BINDIR}/gocritic_${GOCRITICVER}
 
+GORELEASERVER=v2.20.3
+GORELEASERBIN=${BINDIR}/goreleaser_${GORELEASERVER}
+
 GOTESTSUM=go run gotest.tools/gotestsum@latest
 BUN=bun
 REFLEX=go run github.com/cespare/reflex@latest
@@ -78,14 +81,20 @@ install-linter: bindir
 		mv ${BINDIR}/bin/gocritic ${GOCRITICBIN} && \
 		rmdir ${BINDIR}/bin \
 	)
+	@test -f ${GORELEASERBIN} || (\
+		wget https://github.com/goreleaser/goreleaser/releases/download/${GORELEASERVER}/goreleaser_Linux_x86_64.tar.gz -O ${GORELEASERBIN}.tar.gz && \
+		tar xvf ${GORELEASERBIN}.tar.gz -C ${BINDIR} goreleaser && \
+		mv ${BINDIR}/goreleaser ${GORELEASERBIN} && \
+		rm -f ${GORELEASERBIN}.tar.gz \
+	)
 
 
 lint-go: install-linter # run go linter
 	@${GOLANGCILINTBIN} run ./...
 	@${GOCRITICBIN} check -enableAll -disable='rangeValCopy,hugeParam,unnamedResult,importShadow,commentedOutCode' ./...
 
-lint-goreleaser: # run goreleaser linter
-	goreleaser check
+lint-goreleaser: install-linter # run goreleaser linter
+	@${GORELEASERBIN} check
 
 lint-arch: # check package dependency rules (.go-arch-lint.yml)
 	go tool go-arch-lint check

@@ -27,7 +27,7 @@ func ensureDir(dirname string) error {
 	}
 
 	log.Info().Str("dir", dirname).Msg("creating dir...")
-	if errMkdir := os.Mkdir(dirname, 0o755); errMkdir != nil {
+	if errMkdir := os.MkdirAll(dirname, 0o755); errMkdir != nil {
 		return errors.Wrapf(errMkdir, "create dir")
 	}
 
