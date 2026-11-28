@@ -23,34 +23,9 @@ var _cmdRestart = func() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			config := fun.IF(cmd.Flags().Lookup("config").Changed, &config, nil)
 
-			var filterFunc func(core.Proc) bool
-			if config != nil {
-				configs, errLoadConfigs := core.LoadConfigs(*config)
-				if errLoadConfigs != nil {
-					return errors.Wrapf(errLoadConfigs, "load configs from %s", *config)
-				}
-
-				procNames := fun.Map[string](func(cfg core.RunConfig) string {
-					return cfg.Name
-				}, configs...)
-
-				ff := core.FilterFunc(
-					core.WithGeneric(args...),
-					core.WithIDs(ids...),
-					core.WithNames(names...),
-					core.WithTags(tags...),
-					core.WithAllIfNoFilters,
-				)
-				filterFunc = func(proc core.Proc) bool {
-					return fun.Contains(proc.Name, procNames...) && ff(proc)
-				}
-			} else {
-				filterFunc = core.FilterFunc(
-					core.WithGeneric(args...),
-					core.WithIDs(ids...),
-					core.WithNames(names...),
-					core.WithTags(tags...),
-				)
+			filterFunc, err := buildFilterFunc(args, names, tags, ids, config, config != nil)
+			if err != nil {
+				return err
 			}
 
 			procIDs := slices.Collect(listProcs(dbb).

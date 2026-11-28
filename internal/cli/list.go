@@ -315,13 +315,10 @@ var _cmdList = func() *cobra.Command {
 				return errors.Newf("unmarshal flag format: %w", err)
 			}
 
-			filterFunc := core.FilterFunc(
-				core.WithAllIfNoFilters,
-				core.WithGeneric(args...),
-				core.WithIDs(ids...),
-				core.WithNames(names...),
-				core.WithTags(tags...),
-			)
+			filterFunc, err := buildFilterFunc(args, names, tags, ids, nil, true)
+			if err != nil {
+				return err
+			}
 			procsToShow := listProcs(dbb).
 				Filter(func(ps core.ProcStat) bool { return filterFunc(ps.Proc) }).
 				Slice()

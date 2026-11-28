@@ -56,7 +56,7 @@ func implStop(db db.Handle, ids ...core.PMID) error {
 			// wait for process to stop
 			for {
 				time.Sleep(100 * time.Millisecond)
-				if _, ok := linuxprocess.StatPMID(db.ListRunning(), id); !ok {
+				if _, ok := linuxprocess.StatPMID(linuxprocess.List(), id); !ok {
 					break
 				}
 			}

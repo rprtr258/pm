@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	key2 "github.com/charmbracelet/bubbles/key"
 	tea2 "github.com/charmbracelet/bubbletea"
 	"github.com/rprtr258/fun"
 	"github.com/rprtr258/fun/set"
@@ -44,26 +43,23 @@ var keymap = struct {
 	// logs list
 	Switch, LogUp, LogDown key.Binding
 }{
-	Up:     key.Binding{[]string{tea2.KeyUp.String(), "k"}, key.Help{"↑/k", "move up"}, false},
-	Down:   key.Binding{[]string{tea2.KeyDown.String(), "j"}, key.Help{"↓/j", "move down"}, false},
-	Stop:   key.Binding{[]string{"x"}, key.Help{"x", "stop"}, false},
-	Start:  key.Binding{[]string{tea2.KeyEnter.String()}, key.Help{"Enter", "start"}, false},
-	Delete: key.Binding{[]string{"d"}, key.Help{"d", "delete"}, false},
-	Quit:   key.Binding{[]string{"q", "esc", "ctrl+c"}, key.Help{"q", "quit"}, false},
-	Switch: key.Binding{
-		[]string{"h"},
-		key.Help{"h", "show all/stderr/stdout logs"}, // TODO: help based on current value
-		false,
-	},
-	LogUp:   key.Binding{[]string{tea2.KeyPgUp.String()}, key.Help{"PageUp", "scroll logs up"}, false},
-	LogDown: key.Binding{[]string{tea2.KeyPgDown.String()}, key.Help{"PageDown", "scroll logs down"}, false},
+	Up:     key.Binding{Keys: []string{"up", "k"}, Help: key.Help{"↑/k", "move up"}},
+	Down:   key.Binding{Keys: []string{"down", "j"}, Help: key.Help{"↓/j", "move down"}},
+	Stop:   key.Binding{Keys: []string{"x"}, Help: key.Help{"x", "stop"}},
+	Start:  key.Binding{Keys: []string{"enter"}, Help: key.Help{"Enter", "start"}},
+	Delete: key.Binding{Keys: []string{"d"}, Help: key.Help{"d", "delete"}},
+	Quit:   key.Binding{Keys: []string{"q", "esc", "ctrl+c"}, Help: key.Help{"q", "quit"}},
+	// TODO: help based on current value
+	Switch:  key.Binding{Keys: []string{"h"}, Help: key.Help{"h", "show all/stderr/stdout logs"}},
+	LogUp:   key.Binding{Keys: []string{"pgup"}, Help: key.Help{"PageUp", "scroll logs up"}},
+	LogDown: key.Binding{Keys: []string{"pgdown"}, Help: key.Help{"PageDown", "scroll logs down"}},
 }
 
+// matches replicates bubbles/key.Matches: any binding key equals the pressed
+// key and the binding is enabled. The TUI runs on the charm bubbletea runtime
+// (see ADR-0003), whose KeyMsg cannot be passed to the fork's key.Matches.
 func compatMatches(msg tea2.KeyMsg, keyy key.Binding) bool {
-	return key2.Matches(msg, key2.NewBinding(
-		key2.WithKeys(keyy.Keys...),
-		key2.WithHelp(keyy.Help[0], keyy.Help[1]),
-	))
+	return keyy.Enabled() && slices.Contains(keyy.Keys, msg.String())
 }
 
 type logTypeShow int8

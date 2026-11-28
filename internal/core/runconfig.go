@@ -1,6 +1,7 @@
 package core
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -43,29 +44,48 @@ type RunConfig struct {
 	Cron        fun.Option[string]         // cron expression
 }
 
-type configScanDTO struct {
-	Name      *string           `json:"name"`
-	Cwd       *string           `json:"cwd"`
-	Env       map[string]string `json:"env"`
-	Command   string            `json:"command"`
-	Args      []any             `json:"args"`
-	Tags      []string          `json:"tags"`
-	Watch     *string           `json:"watch"`
-	Startup   bool              `json:"startup"`
-	DependsOn []string          `json:"depends_on" yaml:"depends_on"`
-	Cron      *string           `json:"cron"`
+// _defaultKillTimeout is applied when the run config does not set one.
+const _defaultKillTimeout = 5 * time.Second
+
+// ToProc materializes the run config into a stored proc, applying the
+// canonical defaults: the implicit "all" tag, log file paths under dirLogs,
+// and the default kill timeout when unset.
+func (c RunConfig) ToProc(id PMID, dirLogs string) Proc {
+	return Proc{
+		ID:   id,
+		Name: c.Name,
+		Tags: fun.Uniq(append(c.Tags, "all")...),
+
+		Command:    c.Command,
+		Args:       c.Args,
+		Cwd:        c.Cwd,
+		Env:        c.Env,
+		StdoutFile: filepath.Join(dirLogs, id.String()+".stdout"),
+		StderrFile: filepath.Join(dirLogs, id.String()+".stderr"),
+
+		Watch: fun.OptMap(c.Watch, (*regexp.Regexp).String),
+
+		Startup:     c.Startup,
+		KillTimeout: cmp.Or(c.KillTimeout, _defaultKillTimeout),
+		DependsOn:   c.DependsOn,
+		MaxRestarts: c.MaxRestarts,
+		Cron:        c.Cron,
+	}
 }
 
-type configNamedKeyDTO struct {
-	Cwd       *string           `json:"cwd"`
-	Env       map[string]string `json:"env"`
-	Command   string            `json:"command"`
-	Args      []any             `json:"args"`
-	Tags      []string          `json:"tags"`
-	Watch     *string           `json:"watch"`
-	Startup   bool              `json:"startup"`
-	DependsOn []string          `json:"depends_on" yaml:"depends_on"`
-	Cron      *string           `json:"cron"`
+// configScanDTO is a single process entry, parsed from any supported config
+// format. Name is nil when the entry key provides it (yaml/toml/ini/jsonnet).
+type configScanDTO struct {
+	Name      *string           `json:"name" yaml:"name" toml:"name"`
+	Cwd       *string           `json:"cwd" yaml:"cwd" toml:"cwd"`
+	Env       map[string]string `json:"env" yaml:"env" toml:"env"`
+	Command   string            `json:"command" yaml:"command" toml:"command"`
+	Args      []any             `json:"args" yaml:"args" toml:"args"`
+	Tags      []string          `json:"tags" yaml:"tags" toml:"tags"`
+	Watch     *string           `json:"watch" yaml:"watch" toml:"watch"`
+	Startup   bool              `json:"startup" yaml:"startup" toml:"startup"`
+	DependsOn []string          `json:"depends_on" yaml:"depends_on" toml:"depends_on"`
+	Cron      *string           `json:"cron" yaml:"cron" toml:"cron"`
 }
 
 type hclProcess struct {
@@ -164,49 +184,33 @@ func loadConfigs(filename string) ([]configScanDTO, error) {
 }
 
 func loadYAMLConfigs(data []byte) ([]configScanDTO, error) {
-	var configs map[string]configNamedKeyDTO
+	var configs map[string]configScanDTO
 	if err := yaml.Unmarshal(data, &configs); err != nil {
 		return nil, errors.Wrap(err, "parse yaml")
 	}
 
 	arrayConfigs := make([]configScanDTO, 0, len(configs))
-	for name, config := range configs {
-		arrayConfigs = append(arrayConfigs, configScanDTO{
-			Name:      fun.Ptr(name),
-			Cwd:       config.Cwd,
-			Env:       config.Env,
-			Command:   config.Command,
-			Args:      config.Args,
-			Tags:      config.Tags,
-			Watch:     config.Watch,
-			Startup:   config.Startup,
-			DependsOn: config.DependsOn,
-			Cron:      config.Cron,
-		})
+	for name := range configs {
+		config := configs[name]
+		config.Name = fun.Ptr(name)
+		arrayConfigs = append(arrayConfigs, config)
 	}
 	return arrayConfigs, nil
 }
 
 func loadTOMLConfigs(data []byte) ([]configScanDTO, error) {
-	var configs map[string]configNamedKeyDTO
+	var configs map[string]configScanDTO
 	if err := toml.Unmarshal(data, &configs); err != nil {
 		return nil, errors.Wrapf(err, "parse toml")
 	}
 
-	return fun.MapToSlice(configs, func(name string, cfg configNamedKeyDTO) configScanDTO {
-		return configScanDTO{
-			Name:      fun.Ptr(name),
-			Cwd:       cfg.Cwd,
-			Env:       cfg.Env,
-			Command:   cfg.Command,
-			Args:      cfg.Args,
-			Tags:      cfg.Tags,
-			Watch:     cfg.Watch,
-			Startup:   cfg.Startup,
-			DependsOn: cfg.DependsOn,
-			Cron:      cfg.Cron,
-		}
-	}), nil
+	arrayConfigs := make([]configScanDTO, 0, len(configs))
+	for name := range configs {
+		cfg := configs[name]
+		cfg.Name = fun.Ptr(name)
+		arrayConfigs = append(arrayConfigs, cfg)
+	}
+	return arrayConfigs, nil
 }
 
 func loadINIConfigs(data []byte) ([]configScanDTO, error) {
@@ -339,7 +343,7 @@ func parseConfigsFromDTO(configs []configScanDTO, dir string) ([]RunConfig, erro
 	}
 
 	return fun.MapErr[RunConfig](func(config configScanDTO) (RunConfig, error) {
-		watch := fun.Zero[fun.Option[*regexp.Regexp]]()
+		watch := fun.Invalid[*regexp.Regexp]()
 		if config.Watch != nil {
 			re, err := regexp.Compile(*config.Watch)
 			if err != nil {
@@ -378,8 +382,8 @@ func parseConfigsFromDTO(configs []configScanDTO, dir string) ([]RunConfig, erro
 			Cwd:         cwd,
 			Env:         config.Env,
 			Watch:       watch,
-			StdoutFile:  fun.Zero[fun.Option[string]](),
-			StderrFile:  fun.Zero[fun.Option[string]](),
+			StdoutFile:  fun.Invalid[string](),
+			StderrFile:  fun.Invalid[string](),
 			KillTimeout: 0,
 			Autorestart: false,
 			MaxRestarts: 0,

@@ -1,14 +1,12 @@
 package cli
 
 import (
-	"cmp"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
-	"time"
 
 	"github.com/adhocore/gronx"
 	"github.com/rprtr258/fun"
@@ -23,45 +21,14 @@ import (
 	"github.com/rprtr258/pm/internal/linuxprocess"
 )
 
-// compareTags and return true if equal
+// compareTags checks set equality: tags are order-insensitive.
 func compareTags(first, second []string) bool {
-	firstSet := set.NewFrom(first...)
-	secondSet := set.NewFrom(second...)
-	if firstSet.Size() != secondSet.Size() {
-		return false
-	}
-
-	equal := true
-	firstSet.Iter()(func(s string) bool {
-		if !secondSet.Contains(s) {
-			equal = false
-			return false
-		}
-		return true
-	})
-	return equal
-}
-
-// compareArgs and return true if equal
-func compareArgs(first, second []string) bool {
-	if len(first) != len(second) {
-		return false
-	}
-
-	for i, v := range first {
-		if v != second[i] {
-			return false
-		}
-	}
-
-	return true
+	return set.NewFrom(first...).IsEqual(set.NewFrom(second...))
 }
 
 // runProc - create and start processes, returns ids of created processes.
 // ids must be handled before handling error, because it tries to run all
 // processes and error contains info about all failed processes, not only first.
-//
-//nolint:funlen // no
 func runProc(
 	dbb db.Handle,
 	dirLogs string,
@@ -89,9 +56,9 @@ func runProc(
 	}
 
 	id, errCreate := func() (core.PMID, error) {
-		watch := fun.OptMap(config.Watch, func(r *regexp.Regexp) string {
-			return r.String()
-		})
+		// resolve the executable path before storing
+		config.Command = command
+
 		// try to find by name and update
 		procs, err := dbb.List(core.WithAllIfNoFilters)
 		if err != nil {
@@ -102,36 +69,20 @@ func runProc(
 		if procID, ok := fun.FindKeyBy(procs, func(_ core.PMID, procData core.Proc) bool {
 			return procData.Name == config.Name
 		}); ok {
-			procData := core.Proc{
-				ID:          procID,
-				Name:        config.Name,
-				Cwd:         config.Cwd,
-				Tags:        fun.Uniq(append(config.Tags, "all")...),
-				Command:     command,
-				Args:        config.Args,
-				Watch:       watch,
-				Env:         config.Env,
-				StdoutFile:  config.StdoutFile.OrDefault(filepath.Join(dirLogs, fmt.Sprintf("%v.stdout", procID))),
-				StderrFile:  config.StderrFile.OrDefault(filepath.Join(dirLogs, fmt.Sprintf("%v.stderr", procID))),
-				Startup:     config.Startup,
-				KillTimeout: config.KillTimeout,
-				DependsOn:   config.DependsOn,
-				MaxRestarts: config.MaxRestarts,
-				Cron:        config.Cron,
-			}
+			procData := config.ToProc(procID, dirLogs)
 
 			proc := procs[procID]
 			if proc.Cwd == procData.Cwd &&
 				compareTags(proc.Tags, procData.Tags) &&
 				proc.Command == procData.Command &&
-				compareArgs(proc.Args, procData.Args) &&
+				slices.Equal(proc.Args, procData.Args) &&
 				proc.Watch == procData.Watch {
 				// not updated, do nothing
 				return procID, nil
 			}
 
 			// proc updated, if it is running, stop it to start later
-			if _, ok := linuxprocess.StatPMID(dbb.ListRunning(), procID); ok {
+			if _, ok := linuxprocess.StatPMID(linuxprocess.List(), procID); ok {
 				if errStop := implStop(dbb, procID); errStop != nil {
 					return "", errors.Wrapf(errStop, "stop updated proc: %v", procID)
 				}
@@ -144,22 +95,7 @@ func runProc(
 			return procID, nil
 		}
 
-		procID, err := dbb.AddProc(db.CreateQuery{
-			Name:        config.Name,
-			Cwd:         config.Cwd,
-			Tags:        fun.Uniq(append(config.Tags, "all")...),
-			Command:     command,
-			Args:        config.Args,
-			Watch:       watch,
-			Env:         config.Env,
-			StdoutFile:  config.StdoutFile,
-			StderrFile:  config.StderrFile,
-			Startup:     config.Startup,
-			KillTimeout: cmp.Or(config.KillTimeout, 5*time.Second),
-			DependsOn:   config.DependsOn,
-			MaxRestarts: config.MaxRestarts,
-			Cron:        config.Cron,
-		}, dirLogs)
+		procID, err := dbb.AddProc(config, dirLogs)
 		if err != nil {
 			return "", errors.Wrapf(err, "save proc")
 		}

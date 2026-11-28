@@ -23,31 +23,12 @@ var _cmdStop = func() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			config := fun.IF(cmd.Flags().Lookup("config").Changed, &config, nil)
 
-			list := listProcs(dbb)
-			if config != nil {
-				configs, errLoadConfigs := core.LoadConfigs(*config)
-				if errLoadConfigs != nil {
-					return errors.Wrapf(errLoadConfigs, "load configs")
-				}
-
-				namesFilter := fun.Map[string](func(cfg core.RunConfig) string {
-					return cfg.Name
-				}, configs...)
-
-				list = list.
-					Filter(func(proc core.ProcStat) bool {
-						return fun.Contains(proc.Name, namesFilter...)
-					})
+			filterFunc, err := buildFilterFunc(args, names, tags, ids, config, true)
+			if err != nil {
+				return err
 			}
 
-			filterFunc := core.FilterFunc(
-				core.WithGeneric(args...),
-				core.WithIDs(ids...),
-				core.WithNames(names...),
-				core.WithTags(tags...),
-				core.WithAllIfNoFilters,
-			)
-			procs := list.
+			procs := listProcs(dbb).
 				Filter(func(ps core.ProcStat) bool {
 					return ps.Status != core.StatusStopped &&
 						filterFunc(ps.Proc) &&
