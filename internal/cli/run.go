@@ -129,7 +129,7 @@ func runProc(
 			}
 
 			// proc updated, if it is running, stop it to start later
-			if _, ok := linuxprocess.StatPMID(dbb.ListRunning(), procID); ok {
+			if _, ok := linuxprocess.StatPMID(linuxprocess.List(), procID); ok {
 				if errStop := implStop(dbb, procID); errStop != nil {
 					return "", errors.Wrapf(errStop, "stop updated proc: %v", procID)
 				}

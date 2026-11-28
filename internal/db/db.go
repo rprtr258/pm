@@ -12,7 +12,6 @@ import (
 
 	"github.com/rprtr258/pm/internal/core"
 	"github.com/rprtr258/pm/internal/errors"
-	"github.com/rprtr258/pm/internal/linuxprocess"
 )
 
 // procData - db representation of core.ProcData
@@ -87,11 +86,6 @@ func New(dir afero.Fs) Handle {
 	return Handle{
 		dir: dir,
 	}
-}
-
-// WARN: slow
-func (h Handle) ListRunning() []linuxprocess.ProcListItem {
-	return linuxprocess.List()
 }
 
 type CreateQuery struct {

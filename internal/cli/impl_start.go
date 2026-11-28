@@ -99,7 +99,7 @@ func implStart(
 	return errors.Combine(fun.Map[error](func(id core.PMID) error {
 		return errors.Wrapf(func() error {
 			// run processes by their ids in database
-			if _, ok := linuxprocess.StatPMID(db.ListRunning(), id); ok {
+			if _, ok := linuxprocess.StatPMID(linuxprocess.List(), id); ok {
 				log.Info().Stringer("id", id).Msg("already running")
 				return nil
 			}
