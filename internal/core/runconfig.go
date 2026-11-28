@@ -1,6 +1,7 @@
 package core
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -41,6 +42,35 @@ type RunConfig struct {
 	Startup     bool                       //  run process on OS startup
 	DependsOn   []string                   // name of processes that must be started before this one
 	Cron        fun.Option[string]         // cron expression
+}
+
+// _defaultKillTimeout is applied when the run config does not set one.
+const _defaultKillTimeout = 5 * time.Second
+
+// ToProc materializes the run config into a stored proc, applying the
+// canonical defaults: the implicit "all" tag, log file paths under dirLogs,
+// and the default kill timeout when unset.
+func (c RunConfig) ToProc(id PMID, dirLogs string) Proc {
+	return Proc{
+		ID:   id,
+		Name: c.Name,
+		Tags: fun.Uniq(append(c.Tags, "all")...),
+
+		Command:    c.Command,
+		Args:       c.Args,
+		Cwd:        c.Cwd,
+		Env:        c.Env,
+		StdoutFile: filepath.Join(dirLogs, id.String()+".stdout"),
+		StderrFile: filepath.Join(dirLogs, id.String()+".stderr"),
+
+		Watch: fun.OptMap(c.Watch, (*regexp.Regexp).String),
+
+		Startup:     c.Startup,
+		KillTimeout: cmp.Or(c.KillTimeout, _defaultKillTimeout),
+		DependsOn:   c.DependsOn,
+		MaxRestarts: c.MaxRestarts,
+		Cron:        c.Cron,
+	}
 }
 
 type configScanDTO struct {

@@ -2,6 +2,7 @@ package db_test
 
 import (
 	"fmt"
+	"regexp"
 	"testing"
 	"time"
 
@@ -30,14 +31,14 @@ func TestAddProc_Roundtrip(t *testing.T) {
 
 	h := newTestDB(t)
 
-	id := use(h.AddProc(db.CreateQuery{
+	id := use(h.AddProc(core.RunConfig{
 		Name:        "app",
 		Tags:        []string{"a", "b"},
 		Command:     "echo",
 		Args:        []string{"hello"},
 		Cwd:         "/tmp",
 		Env:         map[string]string{"K": "V"},
-		Watch:       fun.Valid("*.log"),
+		Watch:       fun.Valid(regexp.MustCompile(".*.log")),
 		Startup:     true,
 		KillTimeout: 7 * time.Second,
 		DependsOn:   []string{"db"},
@@ -50,12 +51,12 @@ func TestAddProc_Roundtrip(t *testing.T) {
 	require.Equal(t, core.Proc{
 		ID:          id,
 		Name:        "app",
-		Tags:        []string{"a", "b"},
+		Tags:        []string{"a", "b", "all"},
 		Command:     "echo",
 		Args:        []string{"hello"},
 		Cwd:         "/tmp",
 		Env:         map[string]string{"K": "V"},
-		Watch:       fun.Valid("*.log"),
+		Watch:       fun.Valid(".*.log"),
 		Startup:     true,
 		KillTimeout: 7 * time.Second,
 		DependsOn:   []string{"db"},
@@ -71,7 +72,7 @@ func TestAddProc_DefaultLogPaths(t *testing.T) {
 
 	h := newTestDB(t)
 
-	id := use(h.AddProc(db.CreateQuery{
+	id := use(h.AddProc(core.RunConfig{
 		Name:    "app",
 		Command: "echo",
 	}, "/logs"))(t)
@@ -87,7 +88,7 @@ func TestUpdateProc_Roundtrip(t *testing.T) {
 
 	h := newTestDB(t)
 
-	id := use(h.AddProc(db.CreateQuery{
+	id := use(h.AddProc(core.RunConfig{
 		Name:    "app",
 		Command: "echo",
 	}, "/logs"))(t)
@@ -114,12 +115,12 @@ func TestList_FiltersAndErrors(t *testing.T) {
 
 	h := newTestDB(t)
 
-	id1 := use(h.AddProc(db.CreateQuery{
+	id1 := use(h.AddProc(core.RunConfig{
 		Name:    "one",
 		Command: "echo",
 		Tags:    []string{"t"},
 	}, "/logs"))(t)
-	id2 := use(h.AddProc(db.CreateQuery{
+	id2 := use(h.AddProc(core.RunConfig{
 		Name:    "two",
 		Command: "echo",
 		Tags:    []string{"u"},
@@ -142,7 +143,7 @@ func TestDelete(t *testing.T) {
 
 	h := newTestDB(t)
 
-	id := use(h.AddProc(db.CreateQuery{
+	id := use(h.AddProc(core.RunConfig{
 		Name:    "app",
 		Command: "echo",
 	}, "/logs"))(t)

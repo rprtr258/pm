@@ -2,9 +2,7 @@ package db
 
 import (
 	"encoding/json"
-	"fmt"
 	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/rprtr258/fun"
@@ -88,26 +86,6 @@ func New(dir afero.Fs) Handle {
 	}
 }
 
-type CreateQuery struct {
-	Name string   // Name of the process
-	Tags []string // Tags - process tags
-
-	Command    string            // Command - executable to run
-	Args       []string          // Args - arguments for executable, not including executable itself as first argument
-	Cwd        string            // Cwd - working directory
-	Env        map[string]string // Env - environment variables
-	StdoutFile fun.Option[string]
-	StderrFile fun.Option[string]
-
-	Watch fun.Option[string] // Watch - regex pattern for file watching
-
-	Startup     bool // Startup - should process be started on startup
-	KillTimeout time.Duration
-	DependsOn   []string
-	MaxRestarts uint
-	Cron        fun.Option[string]
-}
-
 func (h Handle) writeProc(proc procData) error {
 	f, err := h.dir.OpenFile(proc.ProcID.String(), os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
 	if err != nil {
@@ -133,34 +111,9 @@ func (h Handle) readProc(id core.PMID) (procData, error) {
 	return proc, nil
 }
 
-func (h Handle) AddProc(query CreateQuery, logsDir string) (core.PMID, error) {
-	id := core.GenPMID()
-	if err := h.writeProc(procData{
-		ProcID:  id,
-		Command: query.Command,
-		Cwd:     query.Cwd,
-		Name:    query.Name,
-		Args:    query.Args,
-		Tags:    query.Tags,
-		Watch:   query.Watch.Ptr(),
-		Env:     query.Env,
-		StdoutFile: query.StdoutFile.
-			OrDefault(filepath.Join(logsDir, fmt.Sprintf("%s.stdout", id))),
-		StderrFile: query.StderrFile.
-			OrDefault(filepath.Join(logsDir, fmt.Sprintf("%s.stderr", id))),
-		Startup:     query.Startup,
-		KillTimeout: query.KillTimeout,
-		DependsOn:   query.DependsOn,
-		MaxRestarts: query.MaxRestarts,
-		Cron:        query.Cron.Ptr(),
-	}); err != nil {
-		return "", err
-	}
-	return id, nil
-}
-
-func (h Handle) UpdateProc(proc core.Proc) error {
-	if err := h.writeProc(procData{
+// repoFromProc converts the domain proc to its on-disk representation.
+func repoFromProc(proc core.Proc) procData {
+	return procData{
 		ProcID:      proc.ID,
 		Command:     proc.Command,
 		Cwd:         proc.Cwd,
@@ -176,7 +129,20 @@ func (h Handle) UpdateProc(proc core.Proc) error {
 		DependsOn:   proc.DependsOn,
 		MaxRestarts: proc.MaxRestarts,
 		Cron:        proc.Cron.Ptr(),
-	}); err != nil {
+	}
+}
+
+func (h Handle) AddProc(config core.RunConfig, logsDir string) (core.PMID, error) {
+	id := core.GenPMID()
+	if err := h.writeProc(repoFromProc(config.ToProc(id, logsDir))); err != nil {
+		return "", err
+	}
+
+	return id, nil
+}
+
+func (h Handle) UpdateProc(proc core.Proc) error {
+	if err := h.writeProc(repoFromProc(proc)); err != nil {
 		return FlushError{err}
 	}
 

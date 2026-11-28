@@ -1,14 +1,12 @@
 package cli
 
 import (
-	"cmp"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
-	"time"
 
 	"github.com/adhocore/gronx"
 	"github.com/rprtr258/fun"
@@ -89,7 +87,9 @@ func runProc(
 	}
 
 	id, errCreate := func() (core.PMID, error) {
-		watch := fun.OptMap(config.Watch, (*regexp.Regexp).String)
+		// resolve the executable path before storing
+		config.Command = command
+
 		// try to find by name and update
 		procs, err := dbb.List(core.WithAllIfNoFilters)
 		if err != nil {
@@ -100,23 +100,7 @@ func runProc(
 		if procID, ok := fun.FindKeyBy(procs, func(_ core.PMID, procData core.Proc) bool {
 			return procData.Name == config.Name
 		}); ok {
-			procData := core.Proc{
-				ID:          procID,
-				Name:        config.Name,
-				Cwd:         config.Cwd,
-				Tags:        fun.Uniq(append(config.Tags, "all")...),
-				Command:     command,
-				Args:        config.Args,
-				Watch:       watch,
-				Env:         config.Env,
-				StdoutFile:  config.StdoutFile.OrDefault(filepath.Join(dirLogs, fmt.Sprintf("%v.stdout", procID))),
-				StderrFile:  config.StderrFile.OrDefault(filepath.Join(dirLogs, fmt.Sprintf("%v.stderr", procID))),
-				Startup:     config.Startup,
-				KillTimeout: config.KillTimeout,
-				DependsOn:   config.DependsOn,
-				MaxRestarts: config.MaxRestarts,
-				Cron:        config.Cron,
-			}
+			procData := config.ToProc(procID, dirLogs)
 
 			proc := procs[procID]
 			if proc.Cwd == procData.Cwd &&
@@ -142,22 +126,7 @@ func runProc(
 			return procID, nil
 		}
 
-		procID, err := dbb.AddProc(db.CreateQuery{
-			Name:        config.Name,
-			Cwd:         config.Cwd,
-			Tags:        fun.Uniq(append(config.Tags, "all")...),
-			Command:     command,
-			Args:        config.Args,
-			Watch:       watch,
-			Env:         config.Env,
-			StdoutFile:  config.StdoutFile,
-			StderrFile:  config.StderrFile,
-			Startup:     config.Startup,
-			KillTimeout: cmp.Or(config.KillTimeout, 5*time.Second),
-			DependsOn:   config.DependsOn,
-			MaxRestarts: config.MaxRestarts,
-			Cron:        config.Cron,
-		}, dirLogs)
+		procID, err := dbb.AddProc(config, dirLogs)
 		if err != nil {
 			return "", errors.Wrapf(err, "save proc")
 		}
