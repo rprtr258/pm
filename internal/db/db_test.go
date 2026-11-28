@@ -21,6 +21,7 @@ func newTestDB(t *testing.T) db.Handle {
 
 func use[T any](v T, err error) func(t *testing.T) T {
 	return func(t *testing.T) T {
+		t.Helper()
 		require.NoError(t, err)
 		return v
 	}
