@@ -17,6 +17,7 @@ linters:
     - errchkjson
     - errname
     - exhaustive
+    - forbidigo
     - forcetypeassert
     - funlen
     - gocognit
@@ -68,6 +69,10 @@ linters:
       check:
         - switch
         - map
+    forbidigo:
+      forbid:
+        - pattern: fmt\.Errorf
+          msg: use internal/errors helpers instead of fmt.Errorf
     funlen:
       lines: 100
       statements: 50
@@ -129,6 +134,12 @@ linters:
       - linters:
           - lll
         source: ^//\s*go:generate\s
+      # error construction goes through the shared internal/errors wrappers;
+      # the vendored fsnotify fork stays close to upstream (ADR-0002),
+      # e2e binaries sit outside the internal layering
+      - linters:
+          - forbidigo
+        path: (internal/(errors|fsnotify)/|^e2e/)
       - linters:
           - godot
         source: (noinspection|TODO)

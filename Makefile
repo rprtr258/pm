@@ -87,7 +87,10 @@ lint-go: install-linter # run go linter
 lint-goreleaser: # run goreleaser linter
 	goreleaser check
 
-lint: lint-go lint-goreleaser # run all linters
+lint-arch: # check package dependency rules (.go-arch-lint.yml)
+	go tool go-arch-lint check
+
+lint: lint-go lint-arch lint-goreleaser # run all linters
 
 .PHONY: docs
 docs: # generate docs

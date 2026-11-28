@@ -1,0 +1,32 @@
+# Machine-enforced architecture constraints: the layering is
+#   cli (composition root) -> config -> db -> core -> errors,
+#   cli -> {fsnotify, linuxprocess, logrotation, table, core/*}
+# Run via: go tool go-arch-lint check
+version: 3
+workdir: internal
+excludeFiles:
+  - "^.*_test\\.go$"
+
+components:
+  errors:       { in: errors }
+  core:         { in: core }
+  namegen:      { in: core/namegen }
+  fsnotify:     { in: fsnotify }
+  table:        { in: table }
+  linuxprocess: { in: linuxprocess }
+  logrotation:  { in: logrotation }
+  db:           { in: db }
+  config:       { in: config }
+  cli:          { in: cli }
+
+deps:
+  errors:       { anyVendorDeps: true }
+  namegen:      { anyVendorDeps: true }
+  fsnotify:     { anyVendorDeps: true }
+  table:        { anyVendorDeps: true }
+  core:         { anyVendorDeps: true, mayDependOn: [errors] }
+  linuxprocess: { anyVendorDeps: true, mayDependOn: [core] }
+  logrotation:  { anyVendorDeps: true, mayDependOn: [errors] }
+  db:           { anyVendorDeps: true, mayDependOn: [core, errors] }
+  config:       { anyVendorDeps: true, mayDependOn: [core, db, errors] }
+  cli:          { anyVendorDeps: true, mayDependOn: [core, namegen, db, errors, config, fsnotify, linuxprocess, logrotation, table] }
