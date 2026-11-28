@@ -22,13 +22,10 @@ var _cmdAttach = func() *cobra.Command {
 		Aliases:           []string{"a"},
 		ValidArgsFunction: completeArgGenericSelector(filter),
 		RunE: func(_ *cobra.Command, args []string) error {
-			filterFunc := core.FilterFunc(
-				core.WithAllIfNoFilters,
-				core.WithGeneric(args...),
-				core.WithIDs(ids...),
-				core.WithNames(names...),
-				core.WithTags(tags...),
-			)
+			filterFunc, err := buildFilterFunc(args, names, tags, ids, nil, true)
+			if err != nil {
+				return err
+			}
 			procs := listProcs(dbb).
 				Filter(func(ps core.ProcStat) bool { return filterFunc(ps.Proc) }).
 				Slice()

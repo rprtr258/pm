@@ -47,13 +47,10 @@ var _cmdInspect = func() *cobra.Command {
 		Aliases:           []string{"i"},
 		ValidArgsFunction: completeArgGenericSelector(filter),
 		RunE: func(_ *cobra.Command, args []string) error {
-			filterFunc := core.FilterFunc(
-				core.WithAllIfNoFilters,
-				core.WithGeneric(args...),
-				core.WithIDs(ids...),
-				core.WithNames(names...),
-				core.WithTags(tags...),
-			)
+			filterFunc, err := buildFilterFunc(args, names, tags, ids, nil, true)
+			if err != nil {
+				return err
+			}
 			procsToShow := listProcs(dbb).
 				Filter(func(ps core.ProcStat) bool { return filterFunc(ps.Proc) }).
 				Slice()
