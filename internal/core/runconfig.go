@@ -339,7 +339,7 @@ func parseConfigsFromDTO(configs []configScanDTO, dir string) ([]RunConfig, erro
 	}
 
 	return fun.MapErr[RunConfig](func(config configScanDTO) (RunConfig, error) {
-		watch := fun.Zero[fun.Option[*regexp.Regexp]]()
+		watch := fun.Invalid[*regexp.Regexp]()
 		if config.Watch != nil {
 			re, err := regexp.Compile(*config.Watch)
 			if err != nil {
@@ -378,8 +378,8 @@ func parseConfigsFromDTO(configs []configScanDTO, dir string) ([]RunConfig, erro
 			Cwd:         cwd,
 			Env:         config.Env,
 			Watch:       watch,
-			StdoutFile:  fun.Zero[fun.Option[string]](),
-			StderrFile:  fun.Zero[fun.Option[string]](),
+			StdoutFile:  fun.Invalid[string](),
+			StderrFile:  fun.Invalid[string](),
 			KillTimeout: 0,
 			Autorestart: false,
 			MaxRestarts: 0,

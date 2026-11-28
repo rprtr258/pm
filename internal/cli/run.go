@@ -89,9 +89,7 @@ func runProc(
 	}
 
 	id, errCreate := func() (core.PMID, error) {
-		watch := fun.OptMap(config.Watch, func(r *regexp.Regexp) string {
-			return r.String()
-		})
+		watch := fun.OptMap(config.Watch, (*regexp.Regexp).String)
 		// try to find by name and update
 		procs, err := dbb.List(core.WithAllIfNoFilters)
 		if err != nil {

@@ -50,11 +50,8 @@ var keymap = struct {
 	Start:  key.Binding{[]string{tea2.KeyEnter.String()}, key.Help{"Enter", "start"}, false},
 	Delete: key.Binding{[]string{"d"}, key.Help{"d", "delete"}, false},
 	Quit:   key.Binding{[]string{"q", "esc", "ctrl+c"}, key.Help{"q", "quit"}, false},
-	Switch: key.Binding{
-		[]string{"h"},
-		key.Help{"h", "show all/stderr/stdout logs"}, // TODO: help based on current value
-		false,
-	},
+	// TODO: help based on current value false
+	Switch:  key.Binding{[]string{"h"}, key.Help{"h", "show all/stderr/stdout logs"}, false},
 	LogUp:   key.Binding{[]string{tea2.KeyPgUp.String()}, key.Help{"PageUp", "scroll logs up"}, false},
 	LogDown: key.Binding{[]string{tea2.KeyPgDown.String()}, key.Help{"PageDown", "scroll logs down"}, false},
 }
