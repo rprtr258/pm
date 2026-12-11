@@ -16,14 +16,16 @@ import (
 	"github.com/rprtr258/pm/internal/errors"
 )
 
-var dbb, cfg = func() (db.Handle, core.Config) {
-	db, config, errNewApp := config.New()
-	if errNewApp != nil {
-		log.Panic().Err(errNewApp).Msg("new app")
-	}
-	return db, config
-}()
-var seq = listProcs(dbb)
+var (
+	dbb, cfg = func() (db.Handle, core.Config) {
+		db, config, errNewApp := config.New()
+		if errNewApp != nil {
+			log.Panic().Err(errNewApp).Msg("new app")
+		}
+		return db, config
+	}()
+	seq = listProcs(dbb)
+)
 
 func printProcs(procs ...core.ProcStat) {
 	for _, proc := range procs {
